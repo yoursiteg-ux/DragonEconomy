@@ -1,0 +1,116 @@
+name: Build DragonEconomy IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Create Swift application
+        run: |
+          mkdir -p Payload/DragonEconomy.app
+
+          cat > Main.swift <<'EOF'
+          import SwiftUI
+
+          @main
+          struct DragonEconomy: App {
+              var body: some Scene {
+                  WindowGroup {
+                      ContentView()
+                  }
+              }
+          }
+
+          struct ContentView: View {
+              @AppStorage("gems") var gems = 100.0
+              @AppStorage("gold") var gold = 50000.0
+              @AppStorage("food") var food = 10000.0
+
+              var body: some View {
+                  NavigationStack {
+                      Form {
+                          Section("💎 Gems") {
+                              TextField("Gems", value: $gems,
+                                        format: .number)
+                                  .keyboardType(.numberPad)
+                              Slider(value: $gems,
+                                     in: 0...100000, step: 1)
+                          }
+                          Section("🪙 Gold") {
+                              TextField("Gold", value: $gold,
+                                        format: .number)
+                                  .keyboardType(.numberPad)
+                              Slider(value: $gold,
+                                     in: 0...10000000, step: 1)
+                          }
+                          Section("🍎 Food") {
+                              TextField("Food", value: $food,
+                                        format: .number)
+                                  .keyboardType(.numberPad)
+                              Slider(value: $food,
+                                     in: 0...10000000, step: 1)
+                          }
+                          Button("Reset balances") {
+                              gems = 100
+                              gold = 50000
+                              food = 10000
+                          }
+                          Section {
+                              Text("Local economy simulator")
+                          }
+                      }
+                      .navigationTitle("Dragon Economy")
+                  }
+              }
+          }
+          EOF
+
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+
+          xcrun --sdk iphoneos swiftc \
+            -parse-as-library \
+            -target arm64-apple-ios16.0 \
+            -sdk "$SDK" \
+            Main.swift \
+            -o Payload/DragonEconomy.app/DragonEconomy
+
+          cat > Payload/DragonEconomy.app/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleExecutable</key>
+              <string>DragonEconomy</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.yoursiteg.dragoneconomy</string>
+              <key>CFBundleName</key>
+              <string>DragonEconomy</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleVersion</key>
+              <string>1</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0</string>
+              <key>MinimumOSVersion</key>
+              <string>16.0</string>
+              <key>LSRequiresIPhoneOS</key>
+              <true/>
+              <key>UILaunchScreen</key>
+              <dict/>
+          </dict>
+          </plist>
+          EOF
+
+          zip -qr DragonEconomy.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonEconomy
+          path: DragonEconomy.ipa
